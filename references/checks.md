@@ -62,8 +62,8 @@ Use `http_json` against this endpoint, e.g.:
  "json_path": "audit.0.confirmed", "expect": true}
 ```
 
-For a separately deployed API, pass the trusted prefix explicitly and record
-the same prefix in `metadata.env_assumptions`:
+For a separately deployed API, pass the trusted prefix explicitly to the skill
+and the matching `dataset_args.project_eval.check_url_prefixes` to EvalScope:
 
 ```bash
 python scripts/validate_eval_set.py ... --check-url-prefix https://state.example
@@ -97,9 +97,9 @@ incorrect one:
 
 ## Environment assumptions
 
-When a task calls a loopback or trusted remote state URL (`reset_url`, `http` or
-`http_json` checks), declare `metadata.env_assumptions` on the task, for
-example:
+When a task calls a loopback URL (`reset_url` or a loopback `http`/`http_json`
+check) or a trusted remote state URL (`http`/`http_json`), declare
+`metadata.env_assumptions` on the task, for example:
 
 ```json
 "env_assumptions": {

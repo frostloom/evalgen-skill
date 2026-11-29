@@ -72,8 +72,8 @@ python scripts/validate_eval_set.py \
 # Add --check-url-prefix https://state.example for remote state checks.
 
 # Authoritative EvalScope check: schema, checks and adapter.
-# --project-root is required only for file/JSON/SQLite checks.
-# Add --check-url-prefix https://state.example for remote state checks.
+# --project-root is required only for file/JSON/SQLite checks; add the same
+# --check-url-prefix for remote state checks.
 python scripts/check_evalscope.py \
   --eval-set artifacts/my-agent-plan/eval_set.v1.jsonl \
   --project-root /path/to/runtime-state \

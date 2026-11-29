@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ def preflight_checks(
     tasks: Any,
     project_root: str | Path | None,
     source_root: str | Path | None = None,
-    check_url_prefixes: tuple[str, ...] = (),
+    check_url_prefixes: Iterable[str] = (),
 ) -> list[str]:
     """Resolve check paths and URLs without running them."""
     root = None
@@ -46,7 +47,7 @@ def preflight_checks(
                 assert_under_root(material.path, sources)
                 if not (sources / material.path).is_file():
                     raise ValueError(f'{task_id}: material not found under source_root: {material.path}')
-        for check in getattr(task, 'checks', []):
+        for check in getattr(task, 'checks', []) or []:
             ctype = getattr(check, 'type', '')
             check_id = getattr(check, 'id', '?')
             if ctype in {'file_exists', 'file_content', 'json_path', 'sqlite'} and root is None:
@@ -103,13 +104,15 @@ def _default_client_factory(exec_spec: Any, base_url: str, model: str, api_key: 
 def _default_check_runner(
     task: Any,
     project_root: Path,
-    check_url_prefixes: tuple[str, ...] = (),
+    check_url_prefixes: Iterable[str] = (),
 ) -> list[Any]:
-    from evalscope.project_eval.checks import DEFAULT_HTTP_PREFIXES, run_checks
+    from evalscope.project_eval import checks as checks_module
 
-    if check_url_prefixes:
-        return run_checks(task, project_root, (*DEFAULT_HTTP_PREFIXES, *check_url_prefixes))
-    return run_checks(task, project_root)
+    prefixes = tuple(check_url_prefixes)
+    if not prefixes:
+        return checks_module.run_checks(task, project_root)
+    defaults = getattr(checks_module, 'DEFAULT_HTTP_PREFIXES', ('http://127.0.0.1', 'http://localhost'))
+    return checks_module.run_checks(task, project_root, (*defaults, *prefixes))
 
 
 def _default_reset(reset_url: str) -> None:
@@ -164,7 +167,7 @@ def run_dry_run(
     reset: Any = None,
     model: str = '',
     api_key: str = '',
-    check_url_prefixes: tuple[str, ...] = (),
+    check_url_prefixes: Iterable[str] = (),
 ) -> list[dict[str, Any]]:
     """Execute tasks once against the agent and report check evidence without scoring."""
     client_factory = client_factory or _default_client_factory
@@ -173,6 +176,16 @@ def run_dry_run(
     base_url = agent_url.strip().rstrip('/')
     if not base_url:
         raise ValueError('agent URL is required')
+    tasks = list(tasks)
+    prefixes = tuple(check_url_prefixes)
+    if project_root is None:
+        local_types = {'file_exists', 'file_content', 'json_path', 'sqlite'}
+        if any(
+            getattr(check, 'type', '') in local_types
+            for task in tasks
+            for check in (getattr(task, 'checks', []) or [])
+        ):
+            raise ValueError('project_root is required for local checks')
     root = Path(project_root) if project_root is not None else Path.cwd()
     records: list[dict[str, Any]] = []
     for task in tasks:
@@ -201,7 +214,7 @@ def run_dry_run(
             record['steps'] = [getattr(step, 'name', '') for step in getattr(turn, 'steps', []) or []]
             record['conversation'] = list(getattr(turn, 'conversation', []) or [])
             record['facts'] = _fact_coverage(task, record)
-            checks = check_runner(task, root, check_url_prefixes) if check_url_prefixes else check_runner(task, root)
+            checks = check_runner(task, root, prefixes) if prefixes else check_runner(task, root)
             record['checks'] = [
                 {
                     'id': getattr(check, 'check_id', '?'),
@@ -290,7 +303,7 @@ def main() -> int:
         '--check-url-prefix',
         action='append',
         default=[],
-        help='trusted http(s) prefix for remote read-only state checks; repeatable',
+        help='trusted http(s) prefix for remote read-only state checks (omitted port matches any port); repeatable',
     )
     parser.add_argument(
         '--run', action='store_true', help='execute selected tasks and print evidence (dry-run; no score)'

@@ -545,9 +545,9 @@ execution, trace, judge and report; this skill only authored the set.
   refuse, preview, confirm, report status) and forbid contradictions or
   fabricated amounts/state; they do not require literal equality with the
   reference answer and allow non-contradictory extras.
-- Every loopback or explicitly trusted remote URL in `exec` or checks is
-  declared in `metadata.env_assumptions` together with the state/seed
-  assumptions it needs.
+- Every loopback URL in `exec` or checks is declared in
+  `metadata.env_assumptions` with the state/seed assumptions it needs; a
+  trusted remote prefix is passed explicitly to the skill and EvalScope.
 - The dry-run covers one task per interaction shape and its evidence has been
   reviewed before handoff, including the fact-coverage report — a task whose
   `expected_facts` the Agent never says will fail a correct answer at judge time.

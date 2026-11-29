@@ -40,8 +40,10 @@ def auth_hint(status: int | None, env_var: str = '') -> str:
 
 
 def is_http_url(url: object) -> bool:
-    """Accept an http(s) URL with a host, no userinfo and a valid port."""
+    """Accept a lowercase http(s) URL with a host, no userinfo and a valid port."""
     if not isinstance(url, str) or not url:
+        return False
+    if not url.startswith(('http://', 'https://')):
         return False
     try:
         parsed = urlsplit(url)

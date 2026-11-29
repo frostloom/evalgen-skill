@@ -912,6 +912,18 @@ class LintRulesTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn('agent_url must be an http(s) URL', result.stdout)
 
+    def test_malformed_reset_port_does_not_crash(self):
+        task = base_task()
+        task['metadata']['env_assumptions'] = {
+            'agent_url': 'http://10.0.0.5:9201',
+            'state_dir': STATE_DIR,
+        }
+        task['exec']['reset_url'] = 'http://10.0.0.5:abc/reset'
+        result = self.run_validator([task])
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn('Traceback', result.stderr)
+        self.assertIn('reset_url', result.stdout)
+
     def test_remote_state_check_needs_explicit_prefix(self):
         task = base_task(checks=[{
             'id': 'state-1',

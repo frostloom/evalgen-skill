@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
-from _common import is_allowed_http, probe_agent  # noqa: E402
+from _common import is_allowed_http, is_http_url, probe_agent  # noqa: E402
 
 
 class IsAllowedHttpTest(unittest.TestCase):
@@ -27,6 +27,11 @@ class IsAllowedHttpTest(unittest.TestCase):
             'http://user:pass@127.0.0.1/state',
         ):
             self.assertFalse(is_allowed_http(url), url)
+
+    def test_http_url_is_for_agent_endpoints(self):
+        self.assertTrue(is_http_url('https://agent.example/v1'))
+        self.assertFalse(is_http_url('HTTP://agent.example/v1'))
+        self.assertFalse(is_http_url('ftp://agent.example/v1'))
 
     def test_lookalike_hosts_fail(self):
         for url in (

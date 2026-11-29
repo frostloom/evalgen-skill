@@ -10,7 +10,8 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 from urllib.parse import urlsplit
 
 from _common import is_allowed_http, is_http_url, is_relative_path, is_sensitive_path
@@ -470,7 +471,6 @@ def _lint_env_assumptions(
     where: str,
     errors: list[str],
     warnings: list[str],
-    check_url_prefixes: Iterable[str] = (),
 ) -> None:
     metadata = task.get('metadata')
     if not isinstance(metadata, dict):
@@ -481,7 +481,7 @@ def _lint_env_assumptions(
     if not isinstance(env, dict):
         errors.append(
             f'{where}: metadata.env_assumptions is required so the import script can prefill '
-            'agent_url and state_dir; include at least agent_url and state_dir'
+            'agent_url (and state_dir for local checks)'
         )
         return
     agent_url = env.get('agent_url')
@@ -512,13 +512,18 @@ def _lint_env_assumptions(
             '--state-root'
         )
     if isinstance(reset_url, str) and reset_url and isinstance(agent_url, str) and is_http_url(agent_url):
-        agent_parts = urlsplit(agent_url)
-        reset_parts = urlsplit(reset_url)
-        if (agent_parts.hostname, agent_parts.port) != (reset_parts.hostname, reset_parts.port):
-            warnings.append(
-                f'{where}: reset_url {reset_url} and env_assumptions.agent_url '
-                f'{agent_url} use different host/port; document why in env_assumptions'
-            )
+        try:
+            agent_host_port = (urlsplit(agent_url).hostname, urlsplit(agent_url).port)
+            reset_host_port = (urlsplit(reset_url).hostname, urlsplit(reset_url).port)
+        except ValueError:
+            # A malformed port is reported by the exec/reset validator; do not crash here.
+            pass
+        else:
+            if agent_host_port != reset_host_port:
+                warnings.append(
+                    f'{where}: reset_url {reset_url} and env_assumptions.agent_url '
+                    f'{agent_url} use different host/port; document why in env_assumptions'
+                )
     declared_reset = env.get('reset_url')
     if isinstance(declared_reset, str) and declared_reset and declared_reset != reset_url:
         warnings.append(f'{where}: metadata.env_assumptions.reset_url differs from exec.reset_url')
@@ -803,7 +808,7 @@ def validate_task(
     _lint_expected_facts(task, where, errors)
     _lint_answer_criteria(task, where, errors, warnings)
     _lint_messages(task, where, errors, warnings)
-    _lint_env_assumptions(task, where, errors, warnings, check_url_prefixes)
+    _lint_env_assumptions(task, where, errors, warnings)
 
 
 def main() -> int:
@@ -818,7 +823,7 @@ def main() -> int:
         '--check-url-prefix',
         action='append',
         default=[],
-        help='trusted http(s) prefix for remote read-only state checks; repeatable',
+        help='trusted http(s) prefix for remote read-only state checks (omitted port matches any port); repeatable',
     )
     args = parser.parse_args()
 

@@ -224,6 +224,18 @@ class DryRunTest(unittest.TestCase):
         self.assertEqual(client.session_id, 't1')
         self.assertIsNone(records[0]['error'])
 
+    def test_local_checks_need_project_root(self):
+        task = make_agent_task()
+        task.checks = [SimpleNamespace(type='file_exists')]
+        with self.assertRaises(ValueError):
+            run_dry_run(
+                [task],
+                'http://127.0.0.1:9201',
+                None,
+                client_factory=lambda *args, **kwargs: FakeClient(),
+                check_runner=lambda task, root: [make_check_result()],
+            )
+
     def test_remote_prefixes_are_passed_to_the_check_runner(self):
         seen = []
 
